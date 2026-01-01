@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Polling Demo</title>
+</head>
+<body>
+    <h1>Short and Long Polling Demo</h1>
+    <button id="shortPollBtn">Start Short Polling</button>
+    <button id="longPollBtn">Start Long Polling</button>
+    <button id="stopBtn">Stop</button>
+    <div id="messages"></div>
+
+    <script>
+        const shortPollBtn = document.getElementById('shortPollBtn');
+        const longPollBtn = document.getElementById('longPollBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const messages = document.getElementById('messages');
+
+        let pollingInterval;
+        let isPolling = false;
+        let lastTimestamp = 0;
+
+        shortPollBtn.addEventListener('click', () => {
+            if (isPolling) return;
+            isPolling = true;
+            shortPollBtn.disabled = true;
+            longPollBtn.disabled = true;
+            stopBtn.disabled = false;
+            messages.innerHTML += '<p>Starting short polling...</p>';
+            pollingInterval = setInterval(async () => {
+                try {
+                    const response = await fetch('/short-poll');
+                    const data = await response.json();
+                    messages.innerHTML += `<p>Short Poll: ${data.message}</p>`;
+                } catch (error) {
+                    console.error('Short poll error:', error);
+                }
+            }, 1000); // Poll every 1 second
+        });
+
+        longPollBtn.addEventListener('click', () => {
+            if (isPolling) return;
+            isPolling = true;
+            shortPollBtn.disabled = true;
+            longPollBtn.disabled = true;
+            stopBtn.disabled = false;
+            messages.innerHTML += '<p>Starting long polling...</p>';
+            longPoll();
+        });
+
+        stopBtn.addEventListener('click', () => {
+            isPolling = false;
+            clearInterval(pollingInterval);
+            shortPollBtn.disabled = false;
+            longPollBtn.disabled = false;
+            stopBtn.disabled = true;
+            messages.innerHTML += '<p>Stopped polling.</p>';
+        });
+
+        async function longPoll() {
+            if (!isPolling) return;
+            try {
+                const response = await fetch(`/long-poll?timestamp=${lastTimestamp}`);
+                const data = await response.json();
+                lastTimestamp = data.timestamp;
+                messages.innerHTML += `<p>Long Poll: ${data.message}</p>`;
+                longPoll(); // Continue polling
+            } catch (error) {
+                console.error('Long poll error:', error);
+                setTimeout(longPoll, 1000); // Retry after error
+            }
+        }
+
+        // Disable stop initially
+        stopBtn.disabled = true;
+    </script>
+</body>
+</html>

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Server-Sent Events Demo</title>
+  </head>
+  <body>
+    <h1>Server-Sent Events Demo</h1>
+    <button id="startBtn">Start Listening</button>
+    <button id="stopBtn">Stop Listening</button>
+    <div id="messages"></div>
+
+    <script>
+      const startBtn = document.getElementById("startBtn");
+      const stopBtn = document.getElementById("stopBtn");
+      const messages = document.getElementById("messages");
+      let evtSource;
+
+      startBtn.addEventListener("click", () => {
+        if (!evtSource) {
+          evtSource = new EventSource("/events");
+          evtSource.onmessage = (event) => {
+            console.log("Received:", event.data);
+            messages.innerHTML += `<p>${event.data}</p>`;
+          };
+          evtSource.onerror = (error) => {
+            console.error("SSE error:", error);
+          };
+          startBtn.disabled = true;
+          stopBtn.disabled = false;
+        }
+      });
+
+      stopBtn.addEventListener("click", () => {
+        if (evtSource) {
+          evtSource.close();
+          evtSource = null;
+          startBtn.disabled = false;
+          stopBtn.disabled = true;
+        }
+      });
+
+      // Disable stop initially
+      stopBtn.disabled = true;
+    </script>
+  </body>
+</html>

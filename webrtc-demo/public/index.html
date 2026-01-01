@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>WebRTC Demo</title>
+  </head>
+  <body>
+    <h1>Simple WebRTC Video Chat with Chat</h1>
+    <video id="localVideo" autoplay muted></video>
+    <video id="remoteVideo" autoplay></video>
+    <button id="startButton">Start Call</button>
+    <div id="status"></div>
+    <div>
+      <input type="text" id="chatInput" placeholder="Type a message" />
+      <button id="sendChat">Send</button>
+    </div>
+    <div id="chatMessages"></div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+      const socket = io("http://localhost:3001");
+      const localVideo = document.getElementById("localVideo");
+      const remoteVideo = document.getElementById("remoteVideo");
+      const chatInput = document.getElementById("chatInput");
+      const sendChat = document.getElementById("sendChat");
+      const chatMessages = document.getElementById("chatMessages");
+
+      let localStream;
+      let peerConnection;
+      let peerId;
+
+      const config = {
+        iceServers: [
+          { urls: "stun:stun.l.google.com:19302" },
+          {
+            urls: "turn:openrelay.metered.ca:443",
+            username: "openrelayproject",
+            credential: "openrelayproject",
+          },
+        ],
+      };
+
+      socket.on("waiting", () => {
+        status.textContent = "Waiting for another user...";
+      });
+
+      socket.on("ready", (data) => {
+        peerId = data.peerId;
+        status.textContent =
+          "Connected! " +
+          (data.role === "caller" ? "Click Start Call" : "Call starting...");
+        console.log("Peer ID:", peerId, "Role:", data.role);
+        if (data.role === "callee") {
+          startButton.style.display = "none";
+          startCall();
+        }
+      });
+
+      socket.on("offer", async (data) => {
+        console.log("Received offer from", data.from);
+        await peerConnection.setRemoteDescription(
+          new RTCSessionDescription(data.offer)
+        );
+        const answer = await peerConnection.createAnswer();
+        await peerConnection.setLocalDescription(answer);
+        socket.emit("answer", { answer, to: data.from });
+      });
+
+      socket.on("answer", async (data) => {
+        console.log("Received answer from", data.from);
+        await peerConnection.setRemoteDescription(
+          new RTCSessionDescription(data.answer)
+        );
+      });
+
+      socket.on("ice-candidate", (data) => {
+        console.log("Received ICE candidate");
+        peerConnection.addIceCandidate(new RTCIceCandidate(data.candidate));
+      });
+
+      socket.on("chat message", (msg) => {
+        chatMessages.innerHTML += `<p>${msg}</p>`;
+      });
+
+      sendChat.addEventListener("click", () => {
+        const message = chatInput.value;
+        if (message && peerId) {
+          socket.emit("chat message", { msg: message, to: peerId });
+          chatMessages.innerHTML += `<p>You: ${message}</p>`;
+          chatInput.value = "";
+        }
+      });
+
+      startButton.addEventListener("click", async () => {
+        await initPeerConnection();
+        const offer = await peerConnection.createOffer();
+        await peerConnection.setLocalDescription(offer);
+        socket.emit("offer", { offer, to: peerId });
+      });
+
+      async function initPeerConnection() {
+        localStream = await navigator.mediaDevices.getUserMedia({
+          video: true,
+          audio: true,
+        });
+        localVideo.srcObject = localStream;
+        peerConnection = new RTCPeerConnection(config);
+        localStream
+          .getTracks()
+          .forEach((track) => peerConnection.addTrack(track, localStream));
+
+        peerConnection.onicecandidate = (event) => {
+          if (event.candidate) {
+            socket.emit("ice-candidate", {
+              candidate: event.candidate,
+              to: peerId,
+            });
+          }
+        };
+
+        peerConnection.onicegatheringstatechange = () => {
+          console.log("ICE gathering state:", peerConnection.iceGatheringState);
+        };
+
+        peerConnection.oniceconnectionstatechange = () => {
+          console.log(
+            "ICE connection state:",
+            peerConnection.iceConnectionState
+          );
+        };
+
+        peerConnection.ontrack = (event) => {
+          remoteVideo.srcObject = event.streams[0];
+        };
+      }
+
+      async function startCall() {
+        await initPeerConnection();
+        // Callee waits for offer
+      }
+    </script>
+  </body>
+</html>

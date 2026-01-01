@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Document</title>
+  </head>
+  <body>
+    <h1>Chat App using socket io</h1>
+    <label for="messageInput">Message:</label>
+    <input type="text" id="messageInput" />
+    <button onclick="sendMessage()">Send Message</button>
+    <div id="messages"></div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+      const socket = io();
+      function sendMessage() {
+        const message = document.getElementById("messageInput").value;
+        socket.emit("chat message", message);
+      }
+      socket.on("connect", () => {
+        console.log("Connected to server");
+      });
+      socket.on("chat message", (data) => {
+        console.log("Received message:", data);
+        document.getElementById(
+          "messages"
+        ).innerHTML += `<p>Client ${data.id}: ${data.msg}</p>`;
+      });
+    </script>
+  </body>
+</html>
